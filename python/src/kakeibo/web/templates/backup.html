@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}バックアップ{% endblock %}
+{% block main %}
+<h1>バックアップ</h1>
+<p>起動した日ごとに 1 回、自動で作ります（新しい順に 30 個まで）。手動で作ったものは消えません。</p>
+<p>保存先：<b>{{ folder }}</b><br>
+同じ PC の中にあるので、PC の故障には備えられません。ときどき USB メモリなどにコピーしてください。コピーしたファイルをこのフォルダに戻すと、一覧に出て復元できます。</p>
+{% if yymm %}
+<p data-row data-url="/api/backups"><button type="button" data-method="POST">今すぐバックアップ</button></p>
+{% endif %}
+<p id="message" role="status"></p>
+<table class="master">
+  <thead><tr><th>日時</th><th>ファイル</th><th class="num">サイズ</th><th></th></tr></thead>
+  <tbody id="backups">
+    {% for b in backups %}
+    <tr data-row data-url="/api/backups/{{ b.name|urlencode }}/restore">
+      <td>{{ b.modified.strftime('%Y/%m/%d %H:%M') }}</td><td>{{ b.name }}</td><td class="num">{{ b.size_kb|yen }} KB</td>
+      <td class="buttons"><button type="button" class="quiet danger" data-method="POST"
+        data-confirm="{{ b.modified.strftime('%Y/%m/%d %H:%M') }} の状態に戻しますか？それより後の入力は消えます。戻す前の状態も一覧に残ります。">この状態に戻す</button></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4" class="empty">バックアップはまだありません。</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/rows.js"></script>{% endblock %}

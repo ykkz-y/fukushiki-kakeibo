@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}マスタ{% endblock %}
+
+{% macro account_options(selected, categories=('expense', 'income', 'asset', 'liability')) %}
+  <option value="">選択</option>
+  {% for category in categories %}
+  <optgroup label="{{ category_names[category] }}">
+    {% for a in accounts if a.category == category and (a.is_active or a.code == selected) %}
+    <option value="{{ a.code }}" {% if a.code == selected %}selected{% endif %}>{{ a.name }}</option>
+    {% endfor %}
+  </optgroup>
+  {% endfor %}
+{% endmacro %}
+
+{% macro recurring_cells(e) %}
+  <td><select name="debit_code" data-type="number" aria-label="借方の科目">{{ account_options(e.debit_code if e) }}</select></td>
+  <td><input name="debit_note" value="{{ e.debit_note if e }}" aria-label="借方摘要"></td>
+  <td><input name="amount" class="num" data-type="amount" inputmode="numeric" value="{{ e.amount|yen if e }}" aria-label="金額"></td>
+  <td><input name="credit_note" value="{{ e.credit_note if e }}" aria-label="貸方摘要"></td>
+  <td><select name="credit_code" data-type="number" aria-label="貸方の科目">{{ account_options(e.credit_code if e) }}</select></td>
+{% endmacro %}
+
+{% macro route_cells(r) %}
+  <td><input name="name" value="{{ r.name if r }}" aria-label="経路名" required></td>
+  <td><input name="ic_fare" class="num" data-type="amount" inputmode="numeric" value="{{ (r.ic_fare or none)|yen if r }}" aria-label="IC の運賃"></td>
+  <td><select name="ic_code" data-type="optional" aria-label="IC の支払元">{{ account_options(r.ic_code if r else default_ic, ('asset',)) }}</select></td>
+  <td><input name="card_fare" class="num" data-type="amount" inputmode="numeric" value="{{ (r.card_fare or none)|yen if r }}" aria-label="カードの運賃"></td>
+  <td><select name="card_code" data-type="optional" aria-label="カードの支払元">{{ account_options(r.card_code if r else default_card, ('liability', 'asset')) }}</select></td>
+{% endmacro %}
+
+{% block main %}
+<p id="message" role="status"></p>
+
+<section>
+  <h2>定型仕訳</h2>
+  <p>「翌月を作成」を押すと、前月末の日付で新しい月に入ります。金額を空にすると仮の伝票になり、月ごとに金額を入れて確定できます。</p>
+  <table class="master">
+    <thead><tr><th>借方</th><th>摘要</th><th class="num">金額</th><th>摘要</th><th>貸方</th><th>使用中</th><th></th></tr></thead>
+    <tbody id="recurring">
+      {% for e in recurring %}
+      <tr data-row data-url="/api/recurring/{{ e.id }}">
+        {{ recurring_cells(e) }}
+        <td><input type="checkbox" name="is_active" {% if e.is_active %}checked{% endif %} aria-label="使用中"></td>
+        <td class="buttons">
+          <button type="button" class="quiet" data-method="PUT">保存</button>
+          <button type="button" class="quiet danger" data-method="DELETE" data-confirm="この定型仕訳を削除しますか？作成済みの伝票は残ります。">削除</button>
+        </td>
+      </tr>
+      {% endfor %}
+      <tr data-row data-url="/api/recurring" class="new-row">
+        {{ recurring_cells(none) }}
+        <td></td><td class="buttons"><button type="button" data-method="POST">追加</button></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>通勤経路</h2>
+  <p>往復の運賃を、IC 払いとカード払いに分けて登録します。使わないほうは空のままで構いません。記帳の画面で経路と日付を選ぶと、通勤の伝票と、同額を交通費から経費へ移す伝票ができます。</p>
+  <table class="master">
+    <thead><tr><th>経路名（行き・帰りの駅）</th><th class="num">IC の運賃</th><th>IC の支払元</th><th class="num">カードの運賃</th><th>カードの支払元</th><th>使用中</th><th></th></tr></thead>
+    <tbody id="routes">
+      {% for r in routes %}
+      <tr data-row data-url="/api/routes/{{ r.id }}">
+        {{ route_cells(r) }}
+        <td><input type="checkbox" name="is_active" {% if r.is_active %}checked{% endif %} aria-label="使用中"></td>
+        <td class="buttons">
+          <button type="button" class="quiet" data-method="PUT">保存</button>
+          <button type="button" class="quiet danger" data-method="DELETE" data-confirm="この経路を削除しますか？作成済みの伝票は残ります。">削除</button>
+        </td>
+      </tr>
+      {% endfor %}
+      <tr data-row data-url="/api/routes" class="new-row">
+        {{ route_cells(none) }}
+        <td></td><td class="buttons"><button type="button" data-method="POST">追加</button></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2 id="payslip-items">給与明細の項目</h2>
+  <p>「控除」と「税金等」の項目は、区分の合計に足したうえで、手取りから引きます。「引く」は、給与控除や還付のように、区分の合計を減らす項目に使います。使わなくなった項目は「使用中」を外すと入力欄から消え、過去の明細には残ります。</p>
+  <table class="master accounts">
+    <thead><tr><th>区分</th><th>項目名</th><th>区分の合計に</th><th class="num">表示順</th><th>使用中</th><th></th></tr></thead>
+    <tbody>
+      {% for i in payslip_items %}
+      <tr data-row data-url="/api/payslip-items/{{ i.id }}">
+        <td>{{ section_names[i.section] }}</td>
+        <td><input name="name" value="{{ i.name }}" aria-label="項目名" required></td>
+        <td>{{ '足す' if i.sign > 0 else '引く' }}</td>
+        <td><input name="sort_order" class="num" data-type="amount" inputmode="numeric" value="{{ i.sort_order }}" aria-label="表示順"></td>
+        <td><input type="checkbox" name="is_active" {% if i.is_active %}checked{% endif %} aria-label="使用中"></td>
+        <td class="buttons">
+          <button type="button" class="quiet" data-method="PUT">保存</button>
+          <button type="button" class="quiet danger" data-method="DELETE" data-confirm="この項目を削除しますか？">削除</button>
+        </td>
+      </tr>
+      {% endfor %}
+      <tr data-row data-url="/api/payslip-items" class="new-row">
+        <td><select name="section" aria-label="区分">
+          {% for section, label in section_names.items() %}<option value="{{ section }}">{{ label }}</option>{% endfor %}
+        </select></td>
+        <td><input name="name" aria-label="項目名" required></td>
+        <td><select name="sign" data-type="number" aria-label="区分の合計に"><option value="1">足す</option><option value="-1">引く</option></select></td>
+        <td></td><td></td>
+        <td class="buttons"><button type="button" data-method="POST">追加</button></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>科目</h2>
+  <p>口座、カード、電子マネーは、一番下の行で追加します。入力キーは、記帳で打つ短い英数字です。空でも構いません。使用をやめた科目は「使用中」を外すと候補から消え、過去の仕訳は残ります。</p>
+  <table class="master accounts">
+    <thead><tr><th>区分</th><th>科目名</th><th>入力キー</th><th class="num">表示順</th><th>使用中</th><th></th></tr></thead>
+    <tbody id="accounts">
+      {% for a in accounts %}
+      <tr data-row data-url="/api/accounts/{{ a.code }}">
+        <td>{{ category_names[a.category] }}</td>
+        <td><input name="name" value="{{ a.name }}" aria-label="科目名"></td>
+        <td><input name="input_key" value="{{ a.input_key or '' }}" maxlength="8" aria-label="入力キー"></td>
+        <td><input name="sort_order" class="num" data-type="amount" inputmode="numeric" value="{{ a.sort_order }}" aria-label="表示順"></td>
+        <td><input type="checkbox" name="is_active" {% if a.is_active %}checked{% endif %} aria-label="使用中"></td>
+        <td class="buttons"><button type="button" class="quiet" data-method="PUT">保存</button></td>
+      </tr>
+      {% endfor %}
+      <tr data-row data-url="/api/accounts" class="new-row">
+        <td><select name="category" aria-label="区分">
+          {% for category, label in category_names.items() %}<option value="{{ category }}" {% if category == 'asset' %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></td>
+        <td><input name="name" aria-label="科目名"></td>
+        <td><input name="input_key" maxlength="8" aria-label="入力キー"></td>
+        <td></td><td></td>
+        <td class="buttons"><button type="button" data-method="POST">追加</button></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/rows.js"></script>{% endblock %}

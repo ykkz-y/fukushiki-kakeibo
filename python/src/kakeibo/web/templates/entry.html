@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}記帳 {{ yymm|month_title }}{% endblock %}
+{% block main %}
+<div id="slips">{% include "_slips.html" %}</div>
+
+<div class="dock">
+<form id="entry" class="entry" data-yymm="{{ yymm }}" data-date="{{ first_date|short_date }}" autocomplete="off">
+  <p class="entry-head"><strong id="mode">新しい伝票</strong> <span id="totals"></span></p>
+  <table class="journal">
+    {% include "_columns.html" %}
+    <tbody id="lines"></tbody>
+  </table>
+  <p id="message" role="status"></p>
+  <p class="actions">
+    <button type="button" id="save">確定 <kbd>Ctrl+S</kbd></button>
+    <button type="button" id="save-draft" class="quiet">仮で保存 <kbd>Ctrl+Enter</kbd></button>
+    <button type="button" id="cancel" class="quiet">入力を消す <kbd>Esc</kbd></button>
+    <button type="button" id="delete" class="quiet danger" hidden>この伝票を削除</button>
+    <span class="hint"><kbd>Enter</kbd> 次の欄　<kbd>Shift+Enter</kbd> 前の欄　<kbd>↑</kbd> 上の伝票を選ぶ</span>
+  </p>
+</form>
+{% if routes %}
+<form id="commute" class="commute" autocomplete="off">
+  <label>通勤 <select name="route_id">
+    {% for r in routes %}<option value="{{ r.id }}">{{ r.name }}（{{ r.total|yen }} 円）</option>{% endfor %}
+  </select></label>
+  <label>日付 <input name="dates" placeholder="例 6 7 9" aria-describedby="commute-help"></label>
+  <button class="quiet">通勤を記帳</button>
+  <span class="hint" id="commute-help">日付は空白で区切ると、まとめて記帳できます。経費への振替も一緒に作ります。</span>
+</form>
+{% endif %}
+</div>
+
+<template id="line-template">
+  <tr>
+    <td><input name="date" aria-label="日付"></td>
+    <td class="code"><input name="debit_code" aria-label="借方の科目"></td>
+    <td class="note"><input name="debit_note" aria-label="借方摘要"></td>
+    <td><input name="debit_amount" class="num" inputmode="numeric" aria-label="借方金額"></td>
+    <td class="divide"><input name="credit_amount" class="num" inputmode="numeric" aria-label="貸方金額"></td>
+    <td class="note"><input name="credit_note" aria-label="貸方摘要"></td>
+    <td class="code"><input name="credit_code" aria-label="貸方の科目"></td>
+  </tr>
+</template>
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/entry.js"></script>{% endblock %}

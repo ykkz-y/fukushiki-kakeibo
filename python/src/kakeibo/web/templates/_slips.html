@@ -1,0 +1,36 @@
+<table class="journal">
+  {% include "_columns.html" %}
+  <thead>
+    <tr>
+      <th scope="col">日付</th><th scope="col">借方</th><th scope="col">摘要</th>
+      <th scope="col" class="num">借方金額</th><th scope="col" class="num divide">貸方金額</th>
+      <th scope="col">摘要</th><th scope="col">貸方</th>
+    </tr>
+  </thead>
+  {% for slip in slips %}
+  {% set can_edit = editable and slip.kind == 'normal' and not slip.payslip_id %}
+  <tbody class="slip {{ slip.status }}"
+    {%- if can_edit %} tabindex="-1" data-slip='{{ slip_for_edit(slip)|tojson }}'{% endif %}
+    {%- if editable and slip.payslip_id %} title="給与明細の画面で直せます"{% endif %}>
+    {% for line in slip.lines %}
+    <tr>
+      <td>
+        {%- if loop.first %}
+        <span {% if not is_usual_date(slip.slip_date, yymm) %}class="odd-date" title="所属月の外の日付"{% endif %}>
+          {{- slip.slip_date|short_date }}</span>
+        {%- if slip.status == 'draft' %} <span class="draft-mark">仮</span>{% endif %}
+        {%- endif -%}
+      </td>
+      <td>{% if line.debit_code %}{{ names[line.debit_code] }}{% endif %}</td>
+      <td>{{ line.debit_note }}</td>
+      <td class="num">{{ line.debit_amount|yen }}</td>
+      <td class="num divide">{{ line.credit_amount|yen }}</td>
+      <td>{{ line.credit_note }}</td>
+      <td>{% if line.credit_code %}{{ names[line.credit_code] }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% else %}
+  <tbody><tr><td colspan="7" class="empty">この月の仕訳はまだありません。</td></tr></tbody>
+  {% endfor %}
+</table>

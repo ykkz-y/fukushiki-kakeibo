@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}一覧{% endblock %}
+{% block main %}
+{% if rows %}
+<nav class="ranges" aria-label="表示する期間">
+  {% for value, label in ranges.items() %}
+  <a href="/overview?range={{ value }}" {% if value == selected_range %}aria-current="true"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+<section>
+  <h2>資産の推移</h2>
+  <div id="chart" class="chart"></div>
+  <script type="application/json" id="chart-data">{{ chart|tojson }}</script>
+</section>
+<section>
+  <div class="table-head">
+    <h2>月ごとの推移</h2>
+    <button type="button" class="quiet" id="fold" aria-expanded="false" aria-controls="months">費目別を開く</button>
+  </div>
+  <div class="scroll" tabindex="0" role="region" aria-label="月ごとの推移">
+  <table class="summary overview folded" id="months">
+    <thead><tr>
+      <th>月</th><th class="num">総資産</th><th class="num">前年同月比</th>
+      <th class="num">含み益除く</th><th class="num">前年同月比<br>（含み益除く）</th>
+      <th class="num">現金資産</th><th class="num">現金割合</th><th class="num">投信資産</th><th class="num">投信割合</th>
+      <th class="num">当月支給計</th><th class="num">手取り</th><th class="num">費用</th>
+      {% for e in rows[0].month.expenses %}<th class="num expense">{{ e.name }}</th>{% endfor %}
+      <th class="num">経費以外</th><th class="num">純利益</th><th class="num">貯蓄率</th><th class="num">評価益</th><th class="num">企業型DC</th>
+    </tr></thead>
+    <tbody>
+      {% for r in rows|reverse %}
+      {% set m = r.month %}
+      <tr>
+        <th scope="row"><a href="/months/{{ m.yymm }}">{{ m.yymm|month_title }}</a>{% if m.check_difference %} <span class="draft-mark" title="検算の差 {{ m.check_difference|yen }} 円">検算</span>{% endif %}</th>
+        <td class="num"><b>{{ m.total_assets|yen }}</b></td><td class="num">{{ r.year_change|signed }}</td>
+        <td class="num">{{ m.total_assets_ex_gain|yen }}</td><td class="num">{{ r.year_change_ex_gain|signed }}</td>
+        <td class="num">{{ m.cash_overview|yen }}</td><td class="num">{{ m.cash_ratio|percent }}</td>
+        <td class="num">{{ m.investment|yen }}</td><td class="num">{{ m.investment_ratio|percent }}</td>
+        <td class="num">{{ m.gross_pay|yen or '―' }}</td><td class="num">{{ m.take_home|yen or '―' }}</td>
+        <td class="num">{{ m.expense_total|yen }}</td>
+        {% for e in m.expenses %}<td class="num expense {{ 'minus' if e.net < 0 }}">{{ e.net|yen }}</td>{% endfor %}
+        <td class="num">{{ m.expense_other|yen }}</td>
+        <td class="num {{ 'minus' if m.net_profit < 0 }}">{{ m.net_profit|yen }}</td>
+        <td class="num">{{ m.savings_rate|percent }}</td>
+        <td class="num {{ 'minus' if m.valuation_gain < 0 }}">{{ m.valuation_gain|yen }}</td>
+        <td class="num">{{ m.corporate_dc|yen or '―' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot><tr>
+      <th scope="row">平均</th>
+      <td class="num">{{ footer.total_assets|yen }}</td><td class="num">{{ footer.year_change|signed }}</td>
+      <td class="num">{{ footer.total_assets_ex_gain|yen }}</td><td class="num">{{ footer.year_change_ex_gain|signed }}</td>
+      <td class="num">{{ footer.cash_overview|yen }}</td><td class="num">{{ footer.cash_ratio|percent }}</td>
+      <td class="num">{{ footer.investment|yen }}</td><td class="num">{{ footer.investment_ratio|percent }}</td>
+      <td class="num">{{ footer.gross_pay|yen or '―' }}</td><td class="num">{{ footer.take_home|yen or '―' }}</td>
+      <td class="num">{{ footer.expense_total|yen }}</td>
+      {% for amount in footer.expenses %}<td class="num expense">{{ amount|yen }}</td>{% endfor %}
+      <td class="num">{{ footer.expense_other|yen }}</td><td class="num">{{ footer.net_profit|yen }}</td>
+      <td class="num">{{ footer.savings_rate|percent }}</td>
+      <td class="num sum"><span>合計</span> {{ footer.valuation_gain|yen }}</td>
+      <td class="num sum"><span>合計</span> {{ footer.corporate_dc|yen }}</td>
+    </tr></tfoot>
+  </table>
+  </div>
+  <p>前年同月比は差額です。現金資産は負債を引いた後の額で、月次の画面の現金資産とは異なります。割合は総資産に対するものです。</p>
+  <p>平均は、表示している期間で計算します。支給計と手取りの平均には、給与明細のない月を入れません。貯蓄率は「純利益の合計 ÷ 手取りの合計」（手取りのある月だけ）、割合も合計どうしで割った値です。</p>
+</section>
+{% else %}
+<p>最初の月がまだありません。<a href="/opening">開始残高を入力する</a></p>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/chart.js"></script><script type="module" src="/static/fold.js"></script>{% endblock %}

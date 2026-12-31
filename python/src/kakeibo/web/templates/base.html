@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}家計簿{% endblock %}</title>
+  <link rel="icon" href="/static/icon.svg">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="bar">
+  {% if yymm %}
+  <nav class="months" aria-label="月の移動">
+    {% set suffix = '/' ~ page if page in ('entry', 'payslips') else '' %}
+    {% if prev_month %}<a href="/months/{{ prev_month }}{{ suffix }}" aria-label="前の月">‹</a>{% endif %}
+    <strong>{{ yymm|month_title }}</strong>
+    {% if next_month %}<a href="/months/{{ next_month }}{{ suffix }}" aria-label="次の月">›</a>{% endif %}
+  </nav>
+  <nav class="pages" aria-label="画面">
+    <a href="/months/{{ yymm }}/entry" {% if page == 'entry' %}aria-current="page"{% endif %}>記帳</a>
+    <a href="/months/{{ yymm }}" {% if page == 'month' %}aria-current="page"{% endif %}>月次</a>
+    <a href="/months/{{ yymm }}/payslips" {% if page == 'payslips' %}aria-current="page"{% endif %}>給与明細</a>
+    <a href="/overview" {% if page == 'overview' %}aria-current="page"{% endif %}>一覧</a>
+    <a href="/balances" {% if page == 'balances' %}aria-current="page"{% endif %}>口座残高</a>
+    <a href="/subscriptions" {% if page == 'subscriptions' %}aria-current="page"{% endif %}>サブスク</a>
+    <a href="/opening" {% if page == 'opening' %}aria-current="page"{% endif %}>開始残高</a>
+    <a href="/master" {% if page == 'master' %}aria-current="page"{% endif %}>マスタ</a>
+    <a href="/backup" {% if page == 'backup' %}aria-current="page"{% endif %}>バックアップ</a>
+  </nav>
+  {% else %}
+  <strong>家計簿</strong>
+  <nav class="pages" aria-label="画面">
+    <a href="/opening" {% if page == 'opening' %}aria-current="page"{% endif %}>開始残高</a>
+    <a href="/master" {% if page == 'master' %}aria-current="page"{% endif %}>マスタ</a>
+    <a href="/backup" {% if page == 'backup' %}aria-current="page"{% endif %}>バックアップ</a>
+  </nav>
+  {% endif %}
+</header>
+<main>{% block main %}{% endblock %}</main>
+<script type="module" src="/static/flash.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

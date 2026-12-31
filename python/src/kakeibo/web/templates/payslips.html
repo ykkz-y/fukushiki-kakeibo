@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}給与明細 {{ yymm|month_title }}{% endblock %}
+{% macro item_input(i, kind, current) %}
+      <label class="item">{{ '賞与' if i.id == base_pay and kind == 'bonus' else i.name }}{% if i.sign < 0 %}（引く）{% endif %}
+        <input class="num amount" name="{{ i.id }}" data-sign="{{ i.sign }}" inputmode="numeric" value="{{ current.items.get(i.id)|yen if current }}"></label>
+{% endmacro %}
+{% block main %}
+<h1>{{ yymm|month_title }}の給与明細</h1>
+<p>引く項目もプラスで入力します。マイナスにするのは、いつもと逆向きの金額のときだけです。保存すると、手取りの額で給与の伝票ができます。項目は<a href="/master#payslip-items">マスタ</a>で追加できます。</p>
+<p id="message" role="status"></p>
+<div class="columns">
+  {% for kind, label, current, previous, shown in forms %}
+  <form class="payslip" id="{{ kind }}" autocomplete="off" data-url="/api/months/{{ yymm }}/payslips" data-kind="{{ kind }}"
+    {% if current %}data-delete="/api/payslips/{{ current.id }}"{% endif %}
+    {% if previous %}data-previous='{{ previous.items|tojson }}'{% endif %}>
+    <h2>{{ label }}{% if not current %}（未入力）{% endif %}</h2>
+    <label class="item">支給日
+      <input name="pay_date" value="{{ current.pay_date|short_date if current }}" placeholder="例 {{ yymm[2:]|int }}/20"></label>
+    <label class="item">入金先
+      <select name="deposit_code">
+        {% set deposit = current.deposit_code if current else default_deposit %}
+        {% if not deposit %}<option value="">選択</option>{% endif %}
+        {% for a in accounts %}<option value="{{ a.code }}" {% if a.code == deposit %}selected{% endif %}>{{ a.name }}</option>{% endfor %}
+      </select></label>
+    {% for section, title in sections.items() if section != 'reference' %}
+    <fieldset data-group="{{ section }}_total">
+      <legend>{{ title }}</legend>
+      {% for i in shown if i.section == section %}{{ item_input(i, kind, current) }}{% endfor %}
+      <p class="item total">{{ title }}の合計 <output data-total="{{ section }}_total"></output></p>
+    </fieldset>
+    {% if section == 'nontaxable' %}<p class="item total">当月支給計 <output data-total="gross_total"></output></p>{% endif %}
+    {% endfor %}
+    <p class="item total net">手取り <output data-total="net_pay"></output></p>
+    {% for i in shown if i.section == 'reference' %}
+    {% if loop.first %}<fieldset><legend>{{ sections.reference }}（計に含めない）</legend>{% endif %}
+      {{ item_input(i, kind, current) }}
+    {% if loop.last %}</fieldset>{% endif %}
+    {% endfor %}
+    <p class="actions">
+      <button>{{ label }}明細を保存</button>
+      {% if previous %}<button type="button" class="quiet copy">前回（{{ previous.yymm|month_title }}）の金額を入れる</button>{% endif %}
+      {% if current %}<button type="button" class="quiet danger delete">削除</button>{% endif %}
+    </p>
+  </form>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/payslips.js"></script>{% endblock %}

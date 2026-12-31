@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}月次 {{ yymm|month_title }}{% endblock %}
+{% block main %}
+{% if s.check_difference %}
+<p class="alert" role="alert">検算が合いません。差は {{ s.check_difference|yen }} 円です。この月までの伝票を確認してください。</p>
+{% endif %}
+{% if created %}
+<p class="notice">{{ yymm|month_title }}を作成しました。{% if slips %}定型仕訳が {{ slips|length }} 件入っています。{% else %}定型仕訳は登録されていません。<a href="/master">マスタで登録する</a>{% endif %}</p>
+{% endif %}
+{% if draft_count %}
+<p class="notice">仮の伝票が {{ draft_count }} 件あり、集計に入っていません。<a href="/months/{{ yymm }}/entry">記帳で確定する</a></p>
+{% endif %}
+
+<section class="equation" aria-label="総資産の検算">
+  <div><span>開始純資産</span><b>{{ s.opening_net_assets|yen }}</b></div><i>＋</i>
+  <div><span>純利益</span><b>{{ s.net_profit|yen }}</b></div><i>＋</i>
+  <div><span>評価益</span><b>{{ s.valuation_gain|yen }}</b></div><i>{{ '≠' if s.check_difference else '＝' }}</i>
+  <div class="result"><span>総資産</span><b>{{ s.total_assets|yen }}</b></div>
+</section>
+
+<div class="columns">
+  <section>
+    <h2>内訳</h2>
+    <dl class="figures">
+      <dt>費用合計</dt><dd>{{ s.expense_total|yen }}</dd>
+      <dt>経費以外</dt><dd>{{ s.expense_other|yen }}</dd>
+      <dt>資産合計</dt><dd>{{ s.asset_total|yen }}</dd>
+      <dt>負債合計</dt><dd>{{ s.liability_total|yen }}</dd>
+      <dt>現金資産（負債を引く前）</dt><dd>{{ s.cash_monthly|yen }}</dd>
+      <dt>投信資産</dt><dd>{{ s.investment|yen }}</dd>
+      <dt>総資産（含み益除く）</dt><dd>{{ s.total_assets_ex_gain|yen }}</dd>
+      <dt>手取り</dt><dd>{{ s.take_home|yen if s.take_home is not none else '―' }}</dd>
+      <dt>貯蓄率</dt><dd>{{ '%.1f%%'|format(s.savings_rate * 100) if s.savings_rate is not none else '―' }}</dd>
+    </dl>
+
+    <h2>科目別集計</h2>
+    <table class="summary">
+      {% for label, rows in groups %}
+      {% set has_balance = label in ('資産', '負債') %}
+      <tbody>
+        <tr class="group">
+          <th scope="colgroup" >{{ label }}</th>
+          <th class="num">{{ '繰越' if has_balance }}</th><th class="num">借方</th><th class="num">貸方</th>
+          <th class="num">{{ '残高' if has_balance else '差引' }}</th>
+        </tr>
+        {% for r in rows %}
+        <tr {% if not (r.opening or r.debit or r.credit) %}class="zero"{% endif %}>
+          <td>{{ r.name }}</td>
+          <td class="num">{{ r.opening|yen if has_balance }}</td>
+          <td class="num">{{ r.debit|yen }}</td><td class="num">{{ r.credit|yen }}</td>
+          <td class="num"><b>{{ r.closing|yen }}</b></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      {% endfor %}
+    </table>
+  </section>
+
+  <section>
+    <h2>口座の残高推移</h2>
+    <form method="get" id="account-form">
+      <label>口座
+        <select name="account">
+          {% for r in balances %}
+          <option value="{{ r.code }}" {% if selected and r.code == selected.code %}selected{% endif %}>{{ r.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="quiet">表示</button>
+    </form>
+    {% if selected %}
+    <table class="summary ledger">
+      <thead><tr><th>日付</th><th>摘要</th><th class="num">増加</th><th class="num">減少</th><th class="num">残高</th></tr></thead>
+      <tbody>
+        <tr><td></td><td>繰越</td><td></td><td></td><td class="num"><b>{{ selected.opening|yen }}</b></td></tr>
+        {% for r in ledger %}
+        <tr>
+          <td>{{ r.slip_date|short_date }}</td><td>{{ r.note }}</td>
+          <td class="num">{{ r.increase|yen if r.increase }}</td><td class="num">{{ r.decrease|yen if r.decrease }}</td>
+          <td class="num {{ 'minus' if r.balance < 0 }}"><b>{{ r.balance|yen }}</b></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </section>
+</div>
+
+<section>
+  <h2>仕訳</h2>
+  {% include "_slips.html" %}
+</section>
+
+{% if not next_month %}
+<form method="post" action="/months/next" class="next-month">
+  <button>翌月を作成</button>
+  <span>残高が繰り越され、定型仕訳がこの月の末日の日付で入ります。</span>
+</form>
+{% endif %}
+{% if can_delete %}
+<p data-row data-url="/api/months/{{ yymm }}" data-next="/">
+  <button type="button" class="quiet danger" data-method="DELETE" data-confirm="{{ yymm|month_title }}を削除しますか？">この月を削除</button>
+  間違えて作った、仕訳のない月だけ削除できます。
+</p>
+<p id="message" role="status"></p>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/rows.js"></script>{% endblock %}

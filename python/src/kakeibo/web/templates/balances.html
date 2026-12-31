@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}口座残高{% endblock %}
+{% block main %}
+{% if s %}
+<h1>{{ yymm|month_title }}の口座残高</h1>
+<section class="equation" aria-label="総資産">
+  <div><span>資産合計</span><b>{{ s.asset_total|yen }}</b></div><i>－</i>
+  <div><span>負債合計</span><b>{{ s.liability_total|yen }}</b></div><i>＝</i>
+  <div class="result"><span>総資産</span><b>{{ s.total_assets|yen }}</b></div>
+</section>
+<div class="columns">
+  {% for label, total, rows in groups %}
+  <section>
+    <h2>{{ label }}</h2>
+    <table class="summary">
+      <thead><tr><th>口座</th><th class="num">月初</th><th class="num">増減</th><th class="num">残高</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr {% if not (r.opening or r.closing) %}class="zero"{% endif %}>
+          <td><a href="/months/{{ yymm }}?account={{ r.code }}">{{ r.name }}</a></td>
+          <td class="num">{{ r.opening|yen }}</td><td class="num">{{ r.net|signed }}</td>
+          <td class="num {{ 'minus' if r.closing < 0 }}"><b>{{ r.closing|yen }}</b></td>
+        </tr>
+        {% endfor %}
+        <tr><td>合計</td><td></td><td></td><td class="num"><b>{{ total|yen }}</b></td></tr>
+      </tbody>
+    </table>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<p>最初の月がまだありません。<a href="/opening">開始残高を入力する</a></p>
+{% endif %}
+{% endblock %}

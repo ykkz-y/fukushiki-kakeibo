@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}開始残高{% endblock %}
+{% block main %}
+<form id="opening" class="opening" autocomplete="off">
+  {% if first_month %}
+  <h1>{{ first_month|month_title }}の開始残高</h1>
+  <p>直すと、以後のすべての月の残高に反映されます。</p>
+  <input type="hidden" name="yymm" value="{{ first_month }}">
+  {% else %}
+  <h1>最初の月と開始残高</h1>
+  <p>記帳を始める月と、その月が始まる時点の残高を入力します。空欄は 0 円になります。</p>
+  <p>使っている口座、電子マネー、カードは、下の「口座・カードを追加」で足してください。後から「マスタ」の画面でも足せます。</p>
+  <p><a href="/backup">バックアップから復元する</a></p>
+  <p><label>最初の月（例 2604）<input name="yymm" value="{{ suggested }}" inputmode="numeric" maxlength="4" required></label></p>
+  {% endif %}
+  {% for category in ('asset', 'liability') %}
+  <fieldset data-category="{{ category }}">
+    <legend>{{ category_names[category] }}{% if category == 'liability' %}（未払いの額をプラスで入力）{% endif %}</legend>
+    {% for a in accounts if a.category == category and (a.is_active or opening.get(a.code)) %}
+    <label>{{ a.name }}
+      <input class="num balance" name="{{ a.code }}" inputmode="numeric" value="{{ opening.get(a.code)|yen }}">
+    </label>
+    {% endfor %}
+  </fieldset>
+  {% endfor %}
+  <fieldset id="new-account">
+    <legend>口座・カードを追加</legend>
+    <label>種類
+      <select data-field="category">
+        <option value="asset">銀行・電子マネー</option>
+        <option value="liability">クレジットカード</option>
+      </select></label>
+    <label>名称 <input data-field="name"></label>
+    <label>入力キー（任意。記帳で打つ短い英数字） <input data-field="input_key" maxlength="8"></label>
+    <p class="actions"><button type="button" class="quiet">追加</button></p>
+  </fieldset>
+  <p id="message" role="status"></p>
+  <p class="actions"><button>{{ '開始残高を保存' if first_month else 'この内容で始める' }}</button></p>
+</form>
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/opening.js"></script>{% endblock %}

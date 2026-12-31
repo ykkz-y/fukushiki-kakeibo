@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}サブスク{% endblock %}
+{% block main %}
+<h1>サブスク</h1>
+<section class="equation" aria-label="契約中の合計">
+  <div><span>契約中の月換算</span><b>{{ monthly_total|round_yen }}</b></div>
+  <div><span>契約中の年換算</span><b>{{ yearly_total|round_yen }}</b></div>
+</section>
+<p id="message" role="status"></p>
+<div class="scroll">
+<table class="summary subscriptions">
+  <thead><tr>
+    <th>サービス</th><th>状態</th><th>分類</th><th class="num">金額</th><th class="num">周期</th><th class="num">月換算</th>
+    <th class="num">年換算</th><th>直近の支払日</th><th>次回更新日</th><th class="num">残り日数</th><th>支払元</th><th>備考</th><th></th>
+  </tr></thead>
+  <tbody>
+    {% for s in subscriptions %}
+    {% set days = s.days_left(today) %}
+    <tr class="{{ s.status }}" data-row data-url="/api/subscriptions/{{ s.id }}/paid" data-next="/subscriptions">
+      <td><a href="/subscriptions?edit={{ s.id }}#form">{{ s.service }}</a></td>
+      <td>{{ status_names[s.status] }}</td><td>{{ s.genre }}</td>
+      <td class="num">{{ s.amount|yen }}</td><td class="num">{{ s.cycle_months }} か月</td>
+      <td class="num">{{ s.monthly|round_yen }}</td><td class="num">{{ s.yearly|round_yen }}</td>
+      <td>{{ s.last_paid_on.strftime('%Y/%m/%d') if s.last_paid_on }}</td>
+      <td>{% if s.next_date %}{{ s.next_date.strftime('%Y/%m/%d') }}{% elif s.renewal_unknown and s.status != 'ended' %}要確認{% else %}―{% endif %}</td>
+      <td class="num {{ s.alert(today) }}">{% if days is none %}―{% elif days < 0 %}{{ -days }} 日過ぎ{% elif days == 0 %}今日{% else %}あと {{ days }} 日{% endif %}</td>
+      <td>{{ names.get(s.card_code, '') }}</td><td class="note">{{ s.note }}</td>
+      <td class="actions-cell">{% if s.next_date and days <= 30 %}<button type="button" class="quiet" data-method="POST">支払済みにする</button>{% endif %}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="13" class="empty">サブスクはまだ登録されていません。下の欄から追加してください。</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2 id="form">{{ '「' ~ editing.service ~ '」を直す' if editing else 'サブスクを追加' }}</h2>
+<div class="subscription-form" data-row data-next="/subscriptions"
+  data-url="/api/subscriptions{{ '/' ~ editing.id if editing }}">
+  <label class="wide">サービス<input name="service" value="{{ editing.service if editing }}" aria-label="サービス" required></label>
+  <label>状態<select name="status">
+    {% for value, label in status_names.items() %}<option value="{{ value }}" {% if editing and editing.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></label>
+  <label>分類<input name="genre" value="{{ editing.genre if editing }}"></label>
+  <label>金額<input name="amount" class="num" data-type="amount" inputmode="numeric" value="{{ editing.amount|yen if editing }}" aria-label="金額" required></label>
+  <label>周期（月数）<input name="cycle_months" class="num" data-type="amount" inputmode="numeric" value="{{ editing.cycle_months if editing else 1 }}" aria-label="周期" required></label>
+  <label>直近の支払日<input type="date" name="last_paid_on" data-type="optional" value="{{ editing.last_paid_on.isoformat() if editing and editing.last_paid_on }}"></label>
+  <label>支払元<select name="card_code" data-type="optional">
+    <option value="">なし</option>
+    {% for label, accounts in payers %}<optgroup label="{{ label }}">
+      {% for a in accounts %}<option value="{{ a.code }}" {% if editing and a.code == editing.card_code %}selected{% endif %}>{{ a.name }}</option>{% endfor %}
+    </optgroup>{% endfor %}
+  </select></label>
+  <label class="wide">備考<input name="note" value="{{ editing.note if editing }}"></label>
+  <label class="wide check"><input type="checkbox" name="renewal_unknown" {% if editing and editing.renewal_unknown %}checked{% endif %}>次回更新日は要確認（計算した日付と警告を出さない）</label>
+  <p class="actions">
+    {% if editing %}
+    <button type="button" data-method="PUT">保存</button>
+    <a class="button" href="/subscriptions">やめる</a>
+    <button type="button" class="quiet danger" data-method="DELETE" data-confirm="「{{ editing.service }}」の記録を削除しますか？解約した場合は、削除せずに状態を「終了」にすると記録が残ります。">削除</button>
+    {% else %}
+    <button type="button" data-method="POST">追加</button>
+    {% endif %}
+  </p>
+</div>
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/rows.js"></script>{% endblock %}
