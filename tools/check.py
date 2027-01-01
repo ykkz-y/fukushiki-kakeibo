@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[1] / "python"
 def commands():
     venv = [p for p in (ROOT / ".venv/Scripts/python.exe", ROOT / ".venv/bin/python") if p.is_file()]
     py = str(venv[0]) if venv else sys.executable
-    yield "pytest", [py, "-m", "pytest", "-q"]
+    # 止まったときに場所が分かるよう、テスト名と、2分を超えたテストの呼び出し履歴を出す
+    yield "pytest", [py, "-m", "pytest", "-v", "-o", "faulthandler_timeout=120"]
     yield "mypy", [py, "-m", "mypy"]
     for path in sorted(ROOT.glob("src/kakeibo/web/static/*.js")):
         yield path.name, ["node", "--check", str(path)]
