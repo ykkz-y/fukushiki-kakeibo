@@ -1,0 +1,32 @@
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # ブラウザを動かすテストは Edge を使うので、Windows だけで行う
+          - os: windows-latest
+            extras: dev,browser
+          - os: ubuntu-latest
+            extras: dev
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -e "./python[${{ matrix.extras }}]"
+      - run: python tools/check.py
+        env:
+          PYTHONIOENCODING: utf-8

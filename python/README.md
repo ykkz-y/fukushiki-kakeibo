@@ -70,6 +70,8 @@ DB は `C:\Users\<ユーザー名>\kakeibo-data\kakeibo.db` にできる。場�
 .venv\Scripts\python -m mypy
 ```
 
+リポジトリの直下で `py tools/check.py` を実行すると、テスト、型チェック、JavaScript の構文(Node.js 22 以降が必要)をまとめて確かめる。
+
 テストは一時的な DB を使うので、実データには触れない。ブラウザを動かすテストは、`pip install -e ".[dev,browser]"` を入れたときだけ動く（Windows では Edge を使う）。
 
 ## ファイル
